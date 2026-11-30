@@ -38,6 +38,10 @@ http.createServer(async (q, r) => {
   const body = async () => { const b = []; for await (const c of q) b.push(c); return Buffer.concat(b) }
   if (q.method !== 'GET') journal.unshift({ at: Math.floor(Date.now() / 1000), ip: '127.0.0.1', action: `${q.method} ${q.url}`, status: 204 })
   if (u.pathname === '/api/journal') return json(journal)
+  if (/^\/api\/servers\/\w+\/history$/.test(u.pathname)) {
+    const now = Math.floor(Date.now() / 1000)
+    return json(Array.from({ length: 1440 }, (_, i) => ({ t: now - (1439 - i) * 60, cpu: 15 + 10 * Math.sin(i / 40) + Math.random() * 5, mem_mb: 2400 + 300 * Math.sin(i / 200), players: Math.max(0, Math.round(4 + 4 * Math.sin(i / 120))) })))
+  }
   if (u.pathname === '/api/playit') {
     if (q.method === 'DELETE') return (playitLinked = false, tunnels.clear(), r.writeHead(204).end())
     return json({ linked: playitLinked, status: playitLinked ? 'ready' : null })

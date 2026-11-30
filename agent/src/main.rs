@@ -132,11 +132,32 @@ struct Live {
     /// sauvegarde ou restauration en cours, serveur allumé ou non
     backing: bool,
     backup_error: Option<String>,
+    /// un échantillon par minute, 24 h
+    history: VecDeque<Sample>,
+}
+
+const HISTORY: usize = 1440;
+
+#[derive(Clone, Copy, Serialize)]
+struct Sample {
+    /// secondes Unix
+    t: u64,
+    cpu: f32,
+    mem_mb: u32,
+    players: u32,
+}
+
+/// Ajoute un échantillon en gardant les 24 dernières heures.
+fn record(h: &mut VecDeque<Sample>, s: Sample) {
+    if h.len() >= HISTORY {
+        h.pop_front();
+    }
+    h.push_back(s);
 }
 
 impl Live {
     fn new(status: Status) -> Self {
-        Live { status, stdin: None, pid: None, log: VecDeque::new(), tx: broadcast::channel(256).0, cpu: 0.0, mem: 0, crashes: VecDeque::new(), players: Default::default(), max_players: None, since: None, disk: None, backing: false, backup_error: None }
+        Live { status, stdin: None, pid: None, log: VecDeque::new(), tx: broadcast::channel(256).0, cpu: 0.0, mem: 0, crashes: VecDeque::new(), players: Default::default(), max_players: None, since: None, disk: None, backing: false, backup_error: None, history: VecDeque::new() }
     }
     fn push(&mut self, line: String) {
         if self.log.len() >= LOG_LINES {
@@ -211,6 +232,7 @@ async fn run() -> Result<()> {
     let _ = tokio::fs::remove_dir_all(data.join("tmp")).await; // envois interrompus
     tokio::spawn(stats_loop(app.clone()));
     tokio::spawn(disk_loop(app.clone()));
+    tokio::spawn(history_loop(app.clone()));
     tokio::spawn(trash::purge_loop(app.clone()));
     tokio::spawn(tunnel::run_loop(app.clone()));
     tokio::spawn(tasks::run_loop(app.clone()));
@@ -233,6 +255,7 @@ async fn run() -> Result<()> {
         .route("/api/servers/{id}/software", post(software_set))
         .route("/api/servers/{id}/console", get(console))
         .route("/api/servers/{id}/export", get(export))
+        .route("/api/servers/{id}/history", get(history))
         .route("/api/servers/{id}/properties", get(props_get).put(props_put))
         .route("/api/servers/{id}/plugins", get(plugins).post(plugin_add))
         .route("/api/servers/{id}/plugins/search", get(plugin_search))
@@ -1240,6 +1263,24 @@ async fn stats_loop(app: Arc<App>) {
     }
 }
 
+/// Processeur, mémoire et joueurs de chaque serveur allumé, toutes les minutes.
+async fn history_loop(app: Arc<App>) {
+    loop {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        for l in app.live.lock().await.values_mut().filter(|l| l.pid.is_some()) {
+            let s = Sample { t, cpu: l.cpu, mem_mb: (l.mem / 1024 / 1024) as u32, players: l.players.len() as u32 };
+            record(&mut l.history, s);
+        }
+    }
+}
+
+async fn history(State(app): S, UrlPath(id): UrlPath<String>) -> Result<Json<Vec<Sample>>, Err> {
+    let live = app.live.lock().await;
+    let l = live.get(&id).ok_or((StatusCode::NOT_FOUND, "serveur inconnu".to_string()))?;
+    Ok(Json(l.history.iter().copied().collect()))
+}
+
 /// Taille des dossiers, toutes les 5 min : parcourir un gros monde coûte trop pour `stats_loop`.
 async fn disk_loop(app: Arc<App>) {
     loop {
@@ -1365,6 +1406,16 @@ mod tests {
         let s: Server = serde_json::from_str(r#"{"id":"a","name":"x","game":"minecraft","port":25565,"ram_mb":1024}"#).unwrap();
         assert!(!s.auto_start && !s.auto_restart);
         assert!(s.java_args.is_empty() && !s.aikar_flags);
+    }
+
+    #[test]
+    fn historique_24h() {
+        let mut h = VecDeque::new();
+        for t in 0..HISTORY as u64 + 5 {
+            record(&mut h, Sample { t, cpu: 0.0, mem_mb: 0, players: 0 });
+        }
+        assert_eq!(h.len(), HISTORY);
+        assert_eq!(h.front().unwrap().t, 5);
     }
 
     #[test]

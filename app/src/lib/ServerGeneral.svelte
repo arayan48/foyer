@@ -3,6 +3,7 @@
   import SaveBar from './SaveBar.svelte'
   import Confirm from './Confirm.svelte'
   import SubPages from './SubPages.svelte'
+  import ServerHistory from './ServerHistory.svelte'
   import { bytes, call, download, patchServer, type Conn, type Host, type Server } from './api'
 
   let { conn, server, ondelete }: { conn: Conn; server: Server; ondelete: (s: Server) => void } = $props()
@@ -120,6 +121,7 @@
           </div>
         {/if}
       </div>
+      <ServerHistory {conn} {server} />
 
     {:else if page === 'startup'}
       <h2>Démarrage</h2>
