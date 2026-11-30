@@ -4,12 +4,12 @@ _Créée le 2026-11-18, après la v0.1.0 (testée et fonctionnelle sur la .240).
 Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = ensuite, **P3** = plus tard.
 
 ## 1. Ressources et performances
-- [ ] **P1** Limite CPU par serveur (Windows : Job Objects `JOBOBJECT_CPU_RATE_CONTROL` ; Linux : cgroups v2 `cpu.max`)
-- [ ] **P1** Limite RAM « dure » par serveur (Job Objects / `memory.max`), pas seulement `-Xmx` pour Minecraft
-- [ ] **P1** Choix des cœurs (affinité CPU) par serveur
+- [x] **P1** Limite CPU par serveur (Windows : Job Objects `JOBOBJECT_CPU_RATE_CONTROL` ; Linux : cgroups v2 `cpu.max`)
+- [x] **P1** Limite RAM « dure » par serveur (Job Objects / `memory.max`), pas seulement `-Xmx` pour Minecraft
+- [x] **P1** Choix des cœurs (affinité CPU) par serveur
 - [ ] **P2** Priorité processus (basse / normale / haute)
-- [ ] **P2** Graphiques CPU / RAM / joueurs sur 1 h, 24 h, 7 j (historique stocké par l'agent)
-- [ ] **P2** Taille du dossier de chaque serveur (fait), alerte disque presque plein
+- [x] **P2** Graphiques CPU / RAM / joueurs sur 1 h, 24 h (v0.4.34, en mémoire ; reste : 7 j gardés sur disque)
+- [x] **P2** Taille du dossier de chaque serveur, alerte disque presque plein (v0.4.35)
 - [ ] **P3** Alerte si un serveur dépasse sa limite longtemps
 
 ## 2. Paramètres et options
@@ -19,7 +19,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 - [ ] **P1** Éditeur `server.cfg` (FiveM) : nom, slots, clé de licence (masquée)
 - [x] **P2** Choix de la version du jeu (Minecraft 1.20, 1.21, 26.x… ; build FiveM recommandé / dernier)
 - [x] **P2** Choix du type Minecraft : Paper, Vanilla, Fabric, Forge, NeoForge, Purpur
-- [ ] **P2** Variables / arguments Java avancés (flags Aikar)
+- [x] **P2** Variables / arguments Java avancés (flags Aikar) (v0.4.33)
 - [ ] **P2** Paramètres de l'agent depuis l'appli : port, dossier de données, régénérer le jeton
 - [ ] **P3** Profils de réglages réutilisables (« Survie 10 joueurs », « RP 32 slots »)
 - [ ] **P2** Fréquence de vérification des mises à jour réglable (aujourd'hui fixe : au lancement puis toutes les 6 h), avec bouton « Vérifier maintenant »
@@ -29,7 +29,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 - [x] **P1** Supprimer un serveur depuis la liste (menu « … » sur chaque ligne), pas seulement en bas de sa page
 - [x] **P1** Écran d'accueil de chaque serveur plus riche : joueurs connectés, uptime, version
 - [ ] **P1** Animations plus soignées (transitions de pages, apparition des cartes, états de chargement)
-- [ ] **P2** Thème clair + choix de la couleur d'accent
+- [x] **P2** Thème clair + choix de la couleur d'accent
 - [ ] **P2** Palette de commandes (Ctrl+K) : démarrer, aller à un serveur, ouvrir la console
 - [ ] **P2** Notifications Windows : serveur planté, mise à jour dispo, sauvegarde finie
 - [x] **P2** Icône dans la zone de notification (près de l'horloge) avec état des serveurs
@@ -52,11 +52,12 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 - [ ] **P3** Envoi des sauvegardes sur le HDD 300 Go, un NAS ou le cloud
 
 ## 6. Jeux
-- [ ] **P1** Gestion des mods / plugins Minecraft (Modrinth, Hangar)
+- [x] **P1** Gestion des mods / plugins Minecraft (Modrinth ; reste : Hangar)
 - [ ] **P1** Ressources FiveM (dossier `resources`, activer / désactiver)
 - [ ] **P2** Recettes de jeux en fichiers (TOML) pour en ajouter sans recompiler
 - [ ] **P2** Nouveaux jeux : RedM, Rust, Valheim, Palworld, Terraria, ARK, 7 Days to Die, Satisfactory, Counter-Strike 2, DayZ, Garry’s Mod, Assetto Corsa (via SteamCMD)
 - [ ] **P3** Catalogue communautaire de recettes
+- [x] **P2** Icône du serveur et aperçu des couleurs du message d'accueil (Minecraft, v0.4.36)
 
 ## 7. Réseau et accès
 - [x] **P1** Liste des joueurs connectés, kick / ban / op depuis l'appli (Minecraft)
@@ -84,7 +85,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 ## 9. Planification et automatisation
 - [x] **P1** Redémarrage auto si crash (avec limite de tentatives)
 - [x] **P2** Tâches planifiées (Minecraft) : redémarrage quotidien, sauvegarde, commande, message aux joueurs
-- [ ] **P2** Démarrage auto des serveurs choisis au boot de la machine
+- [x] **P2** Démarrage auto des serveurs choisis au boot de la machine
 - [ ] **P3** Webhooks Discord (serveur en ligne, crash, joueur connecté)
 
 ## 10. Qualité et projet
@@ -96,4 +97,4 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 
 ## Notes
 - **Logos des jeux** : Minecraft (Mojang/Microsoft), FiveM (Cfx.re/Rockstar) sont des marques. Dans un dépôt public, préférer des visuels propres à Foyer ou des images officielles « press kit » si leurs conditions l'autorisent. À vérifier jeu par jeu avant d'intégrer.
-- **Publier une version** : `./release.sh <version> "<notes>"` (copie aussi les exe dans Téléchargements).
+- **Publier une version** : sur claude-box, `systemd-run --user --unit foyer-release --collect ~/bin/foyer-release <version> "<notes>"` (voir `docs/RELEASES-A-PUBLIER.md`).

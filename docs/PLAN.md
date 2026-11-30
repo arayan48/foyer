@@ -1,7 +1,7 @@
 # Plan de Foyer par versions
 
 La liste complète des idées est dans [../ROADMAP.md](../ROADMAP.md). Ici : l'ordre de travail, version par version.
-Chaque version = une release via `./release.sh`, testée sur la .240 avant de passer à la suivante.
+Chaque version = une release via `~/bin/foyer-release` sur claude-box, testée sur la .240 avant de passer à la suivante.
 
 ## Principes
 1. Une version = un thème, livrable en quelques sessions.
@@ -11,7 +11,12 @@ Chaque version = une release via `./release.sh`, testée sur la .240 avant de pa
 
 ---
 
-## v0.2 — Paramètres et limites  ← prochaine
+## Où on en est (2026-11-30)
+Versions 0.4.x : la plupart de v0.2, v0.4, v0.5 et v0.8 est faite (voir les cases de ROADMAP.md).
+Dernières : 0.4.33 arguments Java et Aikar, 0.4.34 historique 1 h / 24 h, 0.4.35 alerte disque, 0.4.36 icône et aperçu du message d'accueil.
+Prochaine étape : historique gardé sur disque (7 j), notifications Windows, éditeur `server.cfg` FiveM.
+
+## v0.2 — Paramètres et limites
 Objectif : régler un serveur sans toucher aux fichiers.
 - Page **Paramètres d'un serveur** (nom, port, RAM, **CPU %**, cœurs, démarrage auto, redémarrage si crash)
 - Agent : limites dures CPU + RAM (Windows Job Objects ; Linux cgroups v2), affinité
