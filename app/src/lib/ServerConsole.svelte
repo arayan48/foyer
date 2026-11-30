@@ -94,6 +94,7 @@
     <span>Joueurs</span>
     {#if server.players}
       <strong>{idle ? '–' : server.players.length} {#if server.max_players != null}<small>/ {server.max_players}</small>{/if}</strong>
+      {#if !idle && server.players.length}<small class="who" title={server.players.join(', ')}>{server.players.join(', ')}</small>{/if}
     {:else}
       <strong class="later">Bientôt</strong>
     {/if}
@@ -162,6 +163,7 @@
   .tile > span { color: var(--muted); font-size: 0.8rem; }
   .tile strong { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile small { color: var(--faint); font-weight: 400; font-size: 0.85rem; }
+  .tile .who { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .later { color: var(--faint); font-weight: 500; font-size: 0.95rem; }
   .meter { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
   .meter b { display: block; height: 100%; background: var(--primary); transition: width 0.6s var(--ease); }

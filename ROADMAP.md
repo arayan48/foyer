@@ -27,7 +27,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 ## 3. Interface et style
 - [ ] **P1** Vrais visuels des jeux dans la liste et la création (bannière + icône par jeu) — voir note droits ci-dessous
 - [ ] **P1** Supprimer un serveur depuis la liste (menu « … » sur chaque ligne), pas seulement en bas de sa page
-- [ ] **P1** Écran d'accueil de chaque serveur plus riche : joueurs connectés, uptime, version
+- [x] **P1** Écran d'accueil de chaque serveur plus riche : joueurs connectés, uptime, version
 - [ ] **P1** Animations plus soignées (transitions de pages, apparition des cartes, états de chargement)
 - [ ] **P2** Thème clair + choix de la couleur d'accent
 - [ ] **P2** Palette de commandes (Ctrl+K) : démarrer, aller à un serveur, ouvrir la console
