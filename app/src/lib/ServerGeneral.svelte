@@ -8,7 +8,7 @@
   let { conn, server, ondelete }: { conn: Conn; server: Server; ondelete: (s: Server) => void } = $props()
 
   // copie figée à l'ouverture : la liste se rafraîchit toutes les 2 s, il ne faut pas écraser la saisie
-  const base = () => ({ name: server.name, ram: Math.max(1, Math.round(server.ram_mb / 1024)), auto_start: server.auto_start, auto_restart: server.auto_restart, cpu_limit: server.cpu_limit ?? 0, cores: [...(server.cores ?? [])], ram_cap: server.ram_cap ?? false })
+  const base = () => ({ name: server.name, ram: Math.max(1, Math.round(server.ram_mb / 1024)), auto_start: server.auto_start, auto_restart: server.auto_restart, cpu_limit: server.cpu_limit ?? 0, cores: [...(server.cores ?? [])], ram_cap: server.ram_cap ?? false, java_args: server.java_args ?? '', aikar_flags: server.aikar_flags ?? false })
   let saved = $state(base())
   let f = $state(base())
   let busy = $state(false)
@@ -45,7 +45,7 @@
     busy = true
     error = ''
     try {
-      await patchServer(conn, server.id, { name: f.name, ram_mb: f.ram * 1024, auto_start: f.auto_start, auto_restart: f.auto_restart, cpu_limit: f.cpu_limit, cores: f.cores, ram_cap: f.ram_cap })
+      await patchServer(conn, server.id, { name: f.name, ram_mb: f.ram * 1024, auto_start: f.auto_start, auto_restart: f.auto_restart, cpu_limit: f.cpu_limit, cores: f.cores, ram_cap: f.ram_cap, java_args: f.java_args, aikar_flags: f.aikar_flags })
       saved = { ...f, cores: [...f.cores] }
     } catch (e) {
       error = (e as Error).message
@@ -133,6 +133,19 @@
           <input type="checkbox" class="switch" bind:checked={f.auto_restart} />
         </label>
       </div>
+      {#if server.game === 'minecraft'}
+        <h3>Java</h3>
+        <div class="card">
+          <label class="row">
+            <div><strong>Réglages Java optimisés (Aikar)</strong><small>Moins de saccades dues au nettoyage de la mémoire.</small></div>
+            <input type="checkbox" class="switch" bind:checked={f.aikar_flags} />
+          </label>
+          <label class="row">
+            <div><strong>Arguments Java en plus</strong><small>Séparés par des espaces.</small></div>
+            <input class="input" bind:value={f.java_args} maxlength="1000" placeholder="-Dexemple=1" spellcheck="false" />
+          </label>
+        </div>
+      {/if}
 
     {:else}
       <h2>Zone sensible</h2>

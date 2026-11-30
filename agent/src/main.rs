@@ -73,6 +73,20 @@ struct Server {
     /// FiveM sans txAdmin : vanilla, esx ou qbcore
     #[serde(default)]
     framework: Option<String>,
+    /// arguments Java ajoutés au lancement (Minecraft)
+    #[serde(default)]
+    java_args: String,
+    /// réglages du ramasse-miettes conseillés par Aikar (Minecraft)
+    #[serde(default)]
+    aikar_flags: bool,
+}
+
+const AIKAR: &[&str] = &["-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200", "-XX:+UnlockExperimentalVMOptions", "-XX:+DisableExplicitGC", "-XX:+AlwaysPreTouch", "-XX:G1NewSizePercent=30", "-XX:G1MaxNewSizePercent=40", "-XX:G1HeapRegionSize=8M", "-XX:G1ReservePercent=20", "-XX:G1HeapWastePercent=5", "-XX:G1MixedGCCountTarget=4", "-XX:InitiatingHeapOccupancyPercent=15", "-XX:G1MixedGCLiveThresholdPercent=90", "-XX:SurvivorRatio=32", "-XX:+PerfDisableSharedMem", "-XX:MaxTenuringThreshold=1", "-Dusing.aikars.flags=https://mcflags.emc.gs", "-Daikars.new.flags=true"];
+
+/// Arguments Java en plus, placés avant -jar.
+fn java_extra(s: &Server) -> Vec<String> {
+    let aikar = AIKAR.iter().filter(|_| s.aikar_flags).map(|a| a.to_string());
+    aikar.chain(s.java_args.split_whitespace().map(str::to_string)).collect()
 }
 
 fn java_default() -> u8 {
@@ -501,7 +515,7 @@ async fn create(State(app): S, Json(n): Json<NewServer>) -> Result<Json<Server>,
         return bad("Framework inconnu");
     }
     let java = n.setup.java.unwrap_or_else(|| n.setup.version.as_deref().map_or(25, games::java_for));
-    let s = Server { id: id.clone(), name, game: n.game, port, ram_mb, auto_start: false, auto_restart: true, cpu_limit: 0, cores: vec![], ram_cap: false, version: None, java, txadmin, framework };
+    let s = Server { id: id.clone(), name, game: n.game, port, ram_mb, auto_start: false, auto_restart: true, cpu_limit: 0, cores: vec![], ram_cap: false, version: None, java, txadmin, framework, java_args: String::new(), aikar_flags: false };
     servers.push(s.clone());
     save(&app, &servers).await;
     drop(servers);
@@ -666,6 +680,8 @@ struct Patch {
     cores: Option<Vec<u16>>,
     ram_cap: Option<bool>,
     java: Option<u8>,
+    java_args: Option<String>,
+    aikar_flags: Option<bool>,
 }
 
 /// Modifie un serveur. Port et RAM servent au prochain démarrage.
@@ -708,6 +724,13 @@ async fn update(State(app): S, UrlPath(id): UrlPath<String>, Json(p): Json<Patch
         }
         s.java = j;
     }
+    if let Some(a) = p.java_args {
+        if a.len() > 1000 {
+            return bad("Arguments Java trop longs");
+        }
+        s.java_args = a.trim().to_string();
+    }
+    s.aikar_flags = p.aikar_flags.unwrap_or(s.aikar_flags);
     if let Some(port) = p.port.filter(|&p| p != old.port) {
         if s.game != Game::Minecraft {
             return bad("Le port FiveM se règle dans txAdmin");
@@ -917,7 +940,11 @@ async fn start_inner(app: &Arc<App>, id: &str) -> Result<()> {
         let log = logger(app, id);
         games::java(&app.data, s.java, &log).await?;
     }
-    let (exe, args, cwd) = games::command(s.game, &app.data, &dir, s.port, s.ram_mb, s.java, s.txadmin).await?;
+    let (exe, mut args, cwd) = games::command(s.game, &app.data, &dir, s.port, s.ram_mb, s.java, s.txadmin).await?;
+    if s.game == Game::Minecraft {
+        // après -Xms, -Xmx et l'option log4j
+        args.splice(3..3, java_extra(&s));
+    }
     let mut cmd = Command::new(&exe);
     cmd.args(&args).current_dir(&cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(false);
     #[cfg(windows)]
@@ -1337,5 +1364,18 @@ mod tests {
     fn old_servers_json_loads() {
         let s: Server = serde_json::from_str(r#"{"id":"a","name":"x","game":"minecraft","port":25565,"ram_mb":1024}"#).unwrap();
         assert!(!s.auto_start && !s.auto_restart);
+        assert!(s.java_args.is_empty() && !s.aikar_flags);
+    }
+
+    #[test]
+    fn arguments_java() {
+        let mut s: Server = serde_json::from_str(r#"{"id":"a","name":"x","game":"minecraft","port":25565,"ram_mb":1024}"#).unwrap();
+        assert!(java_extra(&s).is_empty());
+        s.java_args = " -Dfoo=1   -XX:+Bar ".into();
+        assert_eq!(java_extra(&s), ["-Dfoo=1", "-XX:+Bar"]);
+        s.aikar_flags = true;
+        let a = java_extra(&s);
+        assert_eq!(a[0], "-XX:+UseG1GC");
+        assert_eq!(a.last().unwrap(), "-XX:+Bar");
     }
 }

@@ -18,6 +18,8 @@ export interface Server {
   admin_port: number | null
   version?: string
   java?: number
+  java_args?: string
+  aikar_flags?: boolean
   txadmin?: boolean
   framework?: 'vanilla' | 'esx' | 'qbcore' | null
   /** taille du dossier en octets, null avant le premier calcul */
