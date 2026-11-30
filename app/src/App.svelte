@@ -12,6 +12,7 @@
   import Trash from './lib/Trash.svelte'
   import ServerView from './lib/ServerView.svelte'
   import Update from './lib/Update.svelte'
+  import WhatsNew from './lib/WhatsNew.svelte'
   import SettingsView from './lib/SettingsView.svelte'
   import { applySettings, loadSettings } from './lib/settings'
   import { isTauri } from '@tauri-apps/api/core'
@@ -209,6 +210,7 @@
 {/if}
 
 <Update />
+<WhatsNew />
 
 {#if toast}<div class="toast" role="status">{toast}</div>{/if}
 
