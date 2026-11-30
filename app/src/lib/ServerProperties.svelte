@@ -10,7 +10,7 @@
   import SubPages from './SubPages.svelte'
   import SaveBar from './SaveBar.svelte'
   import Confirm from './Confirm.svelte'
-  import { call, cmpVersion, software, type Conn, type Server } from './api'
+  import { call, cmpVersion, software, upload, type Conn, type Server } from './api'
 
   let { conn, server }: { conn: Conn; server: Server } = $props()
 
@@ -21,6 +21,45 @@
     { id: 'perf', label: 'Performances', icon: Gauge },
   ]
   let page = $state('game')
+
+  // codes § de Minecraft : couleurs 0-f, gras l, barré m, souligné n, italique o, remise à zéro r
+  const COLORS: Record<string, string> = { 0: '#000000', 1: '#0000AA', 2: '#00AA00', 3: '#00AAAA', 4: '#AA0000', 5: '#AA00AA', 6: '#FFAA00', 7: '#AAAAAA', 8: '#555555', 9: '#5555FF', a: '#55FF55', b: '#55FFFF', c: '#FF5555', d: '#FF55FF', e: '#FFFF55', f: '#FFFFFF' }
+  function motdParts(m: string) {
+    const parts: { text: string; style: string }[] = []
+    let st = { color: '#AAAAAA', b: false, i: false, u: false, s: false }
+    for (const [n, chunk] of m.replaceAll('\\u00A7', '§').split('§').entries()) {
+      let text = chunk
+      if (n > 0) {
+        const c = chunk[0]?.toLowerCase() ?? ''
+        text = chunk.slice(1)
+        if (c in COLORS) st = { color: COLORS[c], b: false, i: false, u: false, s: false }
+        else if (c === 'r') st = { color: '#AAAAAA', b: false, i: false, u: false, s: false }
+        else if (c === 'l') st = { ...st, b: true }
+        else if (c === 'o') st = { ...st, i: true }
+        else if (c === 'n') st = { ...st, u: true }
+        else if (c === 'm') st = { ...st, s: true }
+      }
+      if (text) parts.push({ text, style: `color:${st.color};${st.b ? 'font-weight:700;' : ''}${st.i ? 'font-style:italic;' : ''}text-decoration:${[st.u && 'underline', st.s && 'line-through'].filter(Boolean).join(' ') || 'none'}` })
+    }
+    return parts
+  }
+  const motdLines = $derived((f.motd ?? '').replaceAll('\\n', '\n').split('\n').slice(0, 2).map(motdParts))
+
+  let icon = $state('')
+  let picker: HTMLInputElement
+  let iconError = $state('')
+  async function sendIcon(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    iconError = ''
+    try {
+      await upload(conn, `/api/servers/${server.id}/icon`, file)
+      if (icon) URL.revokeObjectURL(icon)
+      icon = URL.createObjectURL(file)
+    } catch (err) { iconError = (err as Error).message }
+  }
 
   // valeurs par défaut de Minecraft quand la clé manque dans le fichier
   const DEF = {
@@ -224,6 +263,18 @@
       <h2>Accès</h2>
       <div class="card">
         <label class="row"><div><strong>Message d'accueil</strong><small>Affiché dans la liste des serveurs du jeu, deux lignes.</small></div><textarea class="input" rows="2" bind:value={f.motd} maxlength="120"></textarea></label>
+        <div class="row">
+          <div><strong>Aperçu</strong><small>Couleurs avec § suivi de 0-9 ou a-f, gras §l, italique §o.</small></div>
+          <div class="motd">{#each motdLines as line}<div>{#each line as p}<span style={p.style}>{p.text}</span>{/each}&nbsp;</div>{/each}</div>
+        </div>
+        <div class="row">
+          <div><strong>Icône</strong><small>{iconError || 'Image PNG de 64 × 64 pixels. Visible après redémarrage.'}</small></div>
+          <div class="val">
+            {#if icon}<img src={icon} alt="Icône du serveur" width="32" height="32" />{/if}
+            <input type="file" accept="image/png" hidden bind:this={picker} onchange={sendIcon} />
+            <button type="button" class="btn" onclick={() => picker.click()}>Choisir…</button>
+          </div>
+        </div>
         {@render slider('max-players', 'Joueurs maximum', 1, 100, (n) => `${n}`)}
         {@render toggle(white, 'Liste blanche', 'Seuls les joueurs ajoutés peuvent entrer.')}
         {@render toggle(online, 'Comptes officiels seulement', f['online-mode'] === 'true' ? '' : "N'importe qui peut prendre le pseudo d'un autre.")}
@@ -268,4 +319,6 @@
   .presets { display: flex; gap: 8px; margin: 12px 0 4px; }
   .presets [aria-pressed='true'] { background: var(--primary-soft); color: var(--primary); }
   .restart { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .motd { justify-self: end; min-width: 220px; padding: 6px 10px; border-radius: var(--r-sm); background: #1e1e1e; font: 13px/1.4 ui-monospace, Consolas, monospace; white-space: pre; }
+  .val img { image-rendering: pixelated; border-radius: 4px; }
 </style>

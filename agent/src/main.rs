@@ -256,6 +256,7 @@ async fn run() -> Result<()> {
         .route("/api/servers/{id}/console", get(console))
         .route("/api/servers/{id}/export", get(export))
         .route("/api/servers/{id}/history", get(history))
+        .route("/api/servers/{id}/icon", axum::routing::put(icon_put))
         .route("/api/servers/{id}/properties", get(props_get).put(props_put))
         .route("/api/servers/{id}/plugins", get(plugins).post(plugin_add))
         .route("/api/servers/{id}/plugins/search", get(plugin_search))
@@ -836,6 +837,24 @@ async fn mc_props(app: &App, id: &str) -> Result<PathBuf, Err> {
     Ok(dir.with_file_name("server.properties"))
 }
 
+/// PNG de 64 × 64 : signature, puis largeur et hauteur de l'en-tête IHDR.
+fn icon_ok(b: &[u8]) -> bool {
+    b.len() > 24 && b.starts_with(b"\x89PNG\r\n\x1a\n") && &b[12..16] == b"IHDR" && b[16..20] == 64u32.to_be_bytes() && b[20..24] == 64u32.to_be_bytes()
+}
+
+/// Icône affichée dans la liste des serveurs du jeu.
+async fn icon_put(State(app): S, UrlPath(id): UrlPath<String>, body: axum::body::Bytes) -> Result<StatusCode, Err> {
+    if !app.servers.lock().await.iter().any(|s| s.id == id && s.game == Game::Minecraft) {
+        return Err((StatusCode::NOT_FOUND, "serveur inconnu".into()));
+    }
+    if !icon_ok(&body) {
+        return Err((StatusCode::BAD_REQUEST, "L'icône doit être une image PNG de 64 × 64 pixels".into()));
+    }
+    let path = app.data.join("servers").join(&id).join("server-icon.png");
+    tokio::fs::write(path, &body).await.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("server-icon.png : {e}")))?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn props_get(State(app): S, UrlPath(id): UrlPath<String>) -> Result<Json<std::collections::BTreeMap<String, String>>, Err> {
     let text = games::read_props(&mc_props(&app, &id).await?).await.map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("server.properties : {e}")))?;
     Ok(Json(games::parse_props(&text)))
@@ -1406,6 +1425,14 @@ mod tests {
         let s: Server = serde_json::from_str(r#"{"id":"a","name":"x","game":"minecraft","port":25565,"ram_mb":1024}"#).unwrap();
         assert!(!s.auto_start && !s.auto_restart);
         assert!(s.java_args.is_empty() && !s.aikar_flags);
+    }
+
+    #[test]
+    fn icone_png_64() {
+        let png = |w: u32, h: u32| [b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".as_slice(), &w.to_be_bytes(), &h.to_be_bytes(), &[8, 6, 0, 0, 0]].concat();
+        assert!(icon_ok(&png(64, 64)));
+        assert!(!icon_ok(&png(128, 128)));
+        assert!(!icon_ok(b"GIF89a@\0@\0 pas un png du tout"));
     }
 
     #[test]
