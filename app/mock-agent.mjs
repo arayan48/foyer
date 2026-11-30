@@ -10,6 +10,7 @@ const servers = [
 const files = new Map([['world', null], ['world/level.dat', 'a\0b'], ['plugins', null], ['server.properties', 'motd=Chez nous\r\nmax-players=10\r\n'], ['eula.txt', 'eula=true\n']])
 const players = { online: ['Bob', 'Eve_1'], ops: ['Bob'], whitelist: ['Bob', 'Max'], banned: ['Troll'] }
 const trash = []
+const devices = [{ id: 'a1b2c3', name: 'PC de Lucas', created: 1790000000, last_used: 1795000000 }]
 const journal = []
 let props = { motd: 'Chez nous', difficulty: 'normal', 'max-players': '10' }
 const plugins = [{ file: 'EssentialsX-2.21.jar', enabled: true, size: 3.2e6 }, { file: 'Dynmap-3.7.jar.disabled', enabled: false, size: 8e6 }]
@@ -87,6 +88,16 @@ http.createServer(async (q, r) => {
     }
     const pre = path ? path + '/' : ''
     return json([...files].filter(([k]) => k.startsWith(pre) && !k.slice(pre.length).includes('/')).map(([k, v]) => ({ name: k.slice(pre.length), dir: v === null, size: v?.length ?? 0, modified: 1795376593 })).sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name)))
+  }
+  if (q.url === '/api/devices' && q.method === 'POST') {
+    const d = { id: Math.random().toString(16).slice(2, 14), name: JSON.parse(await body()).name, created: Date.now() / 1000 | 0, last_used: null }
+    devices.push(d)
+    return json({ id: d.id, name: d.name, token: 'f'.repeat(32) })
+  }
+  if (q.url === '/api/devices') return json(devices)
+  if (q.url.startsWith('/api/devices/') && q.method === 'DELETE') {
+    devices.splice(devices.findIndex((d) => d.id === q.url.slice(13)), 1)
+    return r.writeHead(204).end()
   }
   if (q.url === '/api/remote') return json({ id: '8ca623746a4a00d9cd9ca5ed6ca40ea1661567fda57d78e35b444d5a79cf9a49' })
   if (q.url === '/api/system') return json({ ...sys, cpu: 10 + Math.random() * 20 })

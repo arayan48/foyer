@@ -72,7 +72,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 - [x] **P1** HTTPS entre client et agent (certificat auto-signé épinglé au premier appairage)
 - [ ] **P1** Appairage par code à 6 chiffres au lieu de copier le jeton
 - [x] **P1** Jeton de la console hors de l'URL (sous-protocole WebSocket ou ticket court)
-- [ ] **P1** Jeton par appareil, révocable un par un
+- [x] **P1** Jeton par appareil, révocable un par un
 - [x] **P2** Blocage temporaire après plusieurs mauvais jetons
 - [x] **P2** Corbeille : serveur supprimé archivé quelques jours avant effacement
 - [ ] **P2** `SECURITY.md` (signaler une faille en privé) + `cargo audit` / `npm audit` dans GitHub Actions

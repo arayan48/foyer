@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LogOut, RefreshCw, Cpu, AppWindow, Plug, Palette, Bell, Archive, Keyboard, Languages, Users, Info, Globe, Copy, Check } from 'lucide-svelte'
+  import { LogOut, RefreshCw, Cpu, AppWindow, Plug, Palette, Bell, Archive, Keyboard, Languages, Users, Info, Globe, Copy, Check, X } from 'lucide-svelte'
   import GithubMark from './GithubMark.svelte'
   import SubPages from './SubPages.svelte'
   import { applySettings, loadSettings } from './settings'
@@ -26,15 +26,36 @@
 
   // identifiant à donner à une autre appli pour se connecter d'où qu'elle soit
   let remoteId = $state<string | null>(null)
-  let idCopied = $state(false)
   $effect(() => {
     call<{ id: string | null }>(conn, '/api/remote').then((r) => (remoteId = r.id)).catch(() => {})
   })
+  // un jeton par appareil : le code donné à un ami se révoque sans toucher aux autres
+  type Device = { id: string; name: string; created: number; last_used: number | null }
+  let devices = $state<Device[] | null>(null)
+  let devName = $state('')
+  let idCopied = $state(false)
+  let shown = $state('')
+  const loadDevices = () => call<Device[]>(conn, '/api/devices').then((d) => (devices = d)).catch(() => (devices = null))
+  $effect(() => { loadDevices() })
   async function copyId() {
-    await navigator.clipboard.writeText(makeCode(remoteId!, conn))
-    idCopied = true
-    setTimeout(() => (idCopied = false), 1500)
+    const d = await call<{ token: string }>(conn, '/api/devices', { method: 'POST', body: JSON.stringify({ name: devName.trim() }) })
+    devName = ''
+    loadDevices()
+    const code = makeCode(remoteId!, { ...conn, token: d.token })
+    try {
+      await navigator.clipboard.writeText(code)
+      idCopied = true
+      setTimeout(() => (idCopied = false), 1500)
+    } catch {
+      shown = code // presse-papiers refusé : le code reste à copier à la main, il ne sera plus jamais montré
+    }
   }
+  async function revoke(d: Device) {
+    if (!confirm(`Révoquer « ${d.name} » ? Cet appareil ne pourra plus se connecter.`)) return
+    await call(conn, `/api/devices/${d.id}`, { method: 'DELETE' })
+    loadDevices()
+  }
+  const day = (t: number) => new Date(t * 1000).toLocaleDateString('fr-FR')
 
   function since(sec = 0) {
     const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60)
@@ -109,9 +130,18 @@
         {#if sys.arch}<div class="row"><div><strong>Architecture</strong></div><div class="val">{sys.arch}</div></div>{/if}
         {#if sys.uptime != null}<div class="row"><div><strong>Allumée depuis</strong></div><div class="val num">{since(sys.uptime)}</div></div>{/if}
         <div class="row"><div><strong>Adresse de l'agent</strong></div><div class="val num">{conn.url}</div></div>
-        {#if remoteId && conn.fp}<div class="row"><div><strong>Code de connexion</strong><small>À coller dans Foyer sur un autre PC, même sur un autre réseau. Il contient le jeton : ne le donne qu'à des personnes de confiance.</small></div><div class="val"><button class="btn" onclick={copyId}>{#if idCopied}<Check size={14} /> Copié{:else}<Copy size={14} /> Copier le code{/if}</button></div></div>{/if}
         {#if sys.agent}<div class="row"><div><strong>Version de l'agent</strong></div><div class="val num">{sys.agent}</div></div>{/if}
       </div>
+      {#if remoteId && conn.fp && devices}
+        <h3>Appareils</h3>
+        <div class="card">
+          <div class="row"><div><strong>Nouvel appareil</strong><small>Son code se colle dans Foyer sur un autre PC, même sur un autre réseau.</small></div><div class="val"><input class="input" placeholder="Nom de l'appareil" maxlength="60" bind:value={devName} /><button class="btn" onclick={copyId} disabled={!devName.trim()}>{#if idCopied}<Check size={14} /> Copié{:else}<Copy size={14} /> Copier le code{/if}</button></div></div>
+          {#if shown}<div class="row"><div><strong>Code à copier</strong><small>Montré une seule fois.</small></div><div class="val"><input class="input num" readonly value={shown} onfocus={(e) => e.currentTarget.select()} /></div></div>{/if}
+          {#each devices as d (d.id)}
+            <div class="row"><div><strong>{d.name}</strong><small>Ajouté le {day(d.created)} · {d.last_used ? `vu le ${day(d.last_used)}` : 'jamais connecté'}</small></div><div class="val"><button class="btn" onclick={() => revoke(d)}><X size={14} /> Révoquer</button></div></div>
+          {/each}
+        </div>
+      {/if}
       <h3>Matériel</h3>
       <div class="card">
         {#if sys.cpu_model}<div class="row"><div><strong>Processeur</strong></div><div class="val">{sys.cpu_model}</div></div>{/if}

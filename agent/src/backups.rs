@@ -304,7 +304,7 @@ mod tests {
         std::fs::write(dir.join("world/session.lock"), "x").unwrap();
         std::fs::write(dir.join("server.properties"), "motd=a\nserver-port=1\n").unwrap();
         let s: Server = serde_json::from_str(r#"{"id":"abc","name":"x","game":"minecraft","port":25570,"ram_mb":1024,"version":"Paper 1.10.2","java":8}"#).unwrap();
-        let app = Arc::new(App { data: data.clone(), token: String::new(), servers: vec![s].into(), live: Default::default(), failures: Default::default(), host: Default::default() });
+        let app = Arc::new(App { devices: Default::default(), data: data.clone(), token: String::new(), servers: vec![s].into(), live: Default::default(), failures: Default::default(), host: Default::default() });
         app.live.lock().await.insert("abc".into(), Live::new(Status::Stopped));
         let bdir = folder(&data, "abc");
 

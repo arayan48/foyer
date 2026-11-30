@@ -1,6 +1,7 @@
 //! Foyer agent : installe, lance et surveille des serveurs de jeu.
 //! API HTTP + WebSocket protégée par un jeton, à garder sur le réseau local.
 mod backups;
+mod devices;
 mod files;
 mod games;
 mod import;
@@ -134,6 +135,7 @@ impl Live {
 struct App {
     data: PathBuf,
     token: String,
+    devices: Mutex<Vec<devices::Device>>,
     servers: Mutex<Vec<Server>>,
     live: Mutex<HashMap<String, Live>>,
     /// mauvais jetons récents par adresse
@@ -187,7 +189,7 @@ async fn run() -> Result<()> {
     let servers: Vec<Server> = tokio::fs::read(data.join("servers.json")).await.ok()
         .and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let live = servers.iter().map(|s| (s.id.clone(), Live::new(Status::Stopped))).collect();
-    let app = Arc::new(App { data: data.clone(), token, servers: Mutex::new(servers), live: Mutex::new(live), failures: Default::default(), host: Default::default() });
+    let app = Arc::new(App { devices: Mutex::new(devices::load(&data)), data: data.clone(), token, servers: Mutex::new(servers), live: Mutex::new(live), failures: Default::default(), host: Default::default() });
 
     orphans::stop(&data).await;
     backups::recover(&data).await;
@@ -232,6 +234,8 @@ async fn run() -> Result<()> {
         .route("/api/playit", get(tunnel::account).delete(tunnel::unlink))
         .route("/api/playit/link", get(tunnel::link_state).post(tunnel::link_start))
         .route("/api/remote", get(remote::get))
+        .route("/api/devices", get(devices::list).post(devices::add))
+        .route("/api/devices/{id}", axum::routing::delete(devices::revoke))
         .route("/api/journal", get(journal::list))
         .route("/api/trash", get(trash::list))
         .route("/api/trash/{id}", post(trash::restore).delete(trash::purge))
@@ -293,7 +297,7 @@ async fn auth(State(app): S, ConnectInfo(addr): ConnectInfo<SocketAddr>, req: Re
     if guarded && is_blocked(&*app.failures.lock().await, ip, Instant::now()) {
         return (StatusCode::TOO_MANY_REQUESTS, "Trop de mauvais jetons, réessaie dans 10 min").into_response();
     }
-    if eq_ct(given.as_bytes(), app.token.as_bytes()) {
+    if eq_ct(given.as_bytes(), app.token.as_bytes()) || devices::check(&app, &given).await {
         return next.run(req).await;
     }
     // sans jeton du tout : lecture de l'empreinte par le client, pas un essai
@@ -1304,7 +1308,7 @@ mod tests {
         let mut game = Command::new("sleep").arg("60").process_group(0).spawn().unwrap();
         // txAdmin : pas de commande d'arrêt, tué tout de suite
         let s: Server = serde_json::from_str(r#"{"id":"abc","name":"x","game":"fivem","port":30120,"ram_mb":1024,"txadmin":true}"#).unwrap();
-        let app = Arc::new(App { data: std::env::temp_dir(), token: String::new(), servers: vec![s].into(), live: Default::default(), failures: Default::default(), host: Default::default() });
+        let app = Arc::new(App { data: std::env::temp_dir(), token: String::new(), devices: Default::default(), servers: vec![s].into(), live: Default::default(), failures: Default::default(), host: Default::default() });
         let mut l = Live::new(Status::Running);
         l.pid = game.id();
         app.live.lock().await.insert("abc".into(), l);

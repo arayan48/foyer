@@ -40,6 +40,7 @@ Deux installeurs construits à partir de la même appli :
 | `software.rs` | logiciels Minecraft (Vanilla, Paper, Purpur, Fabric, Forge, NeoForge) : versions et installation |
 | `players.rs` | joueurs Minecraft : présents, listes, commandes |
 | `journal.rs` | journal des actions (`actions.log`, 1 Mo puis `actions.log.1`) |
+| `devices.rs` | un jeton par appareil : empreinte SHA-256 dans `devices.json`, accepté par `auth` à côté du jeton principal, révocable un par un |
 | `trash.rs` | corbeille des serveurs supprimés |
 | `remote.rs` | accès à distance par identifiant (iroh, MIT/Apache-2.0) : clé dans `remote.key`, chaque flux QUIC (ALPN `foyer/1`) est relayé vers l'API locale ; connexion directe ou par relais, toujours chiffrée ; HTTPS, empreinte et jeton inchangés par-dessus |
 | `tunnel.rs` | accès depuis Internet par playit.gg : liaison du compte, un tunnel par serveur, tunnel exécuté dans l'agent (crates `playit-agent-core` et `playit-api-client`, BSD-2, épinglées au commit `bddcbed`) |
@@ -47,7 +48,8 @@ Deux installeurs construits à partir de la même appli :
 
 ### Données (`FOYER_DATA`, défaut `C:\Foyer` ou `/var/lib/foyer`)
 ```
-token                 jeton (32 hex), créé au premier lancement
+token                 jeton principal (32 hex), créé au premier lancement ; seul lui gère les appareils
+devices.json          appareils : nom, empreinte SHA-256 du jeton, création, dernier usage (à l'heure près)
 cert.pem, key.pem      certificat auto-signé de l'agent, créé au premier lancement
 fingerprint           empreinte SHA-256 du certificat (à comparer à la connexion)
 remote.key            clé secrète iroh (l'identifiant en découle) ; la supprimer change l'identifiant
@@ -85,6 +87,8 @@ Toutes les routes exigent `Authorization: Bearer <jeton>`, WebSocket compris (ja
 | POST | `/api/servers/{id}/rules/{pvp\|command-blocks}/{true\|false}` | Minecraft 1.21.9 et plus : règle de jeu, retenue dans `foyer-rules.json` et remise à chaque démarrage |
 | GET | `/api/servers/{id}/rules` | valeurs connues de ces règles, suivies dans la console |
 | GET | `/api/journal` | 200 dernières actions `{at, ip, action, status}` : requêtes qui changent quelque chose et commandes console |
+| GET / POST | `/api/devices` | appareils `{id,name,created,last_used}` / crée `{name}` → `{id,name,token}` (jeton montré une seule fois) ; jeton principal seulement (403 sinon) |
+| DELETE | `/api/devices/{id}` | révoque un appareil : son jeton est refusé aussitôt |
 | GET | `/api/remote` | `{id}` : identifiant de connexion à distance, `null` si l'écoute n'a pas démarré |
 | GET / DELETE | `/api/playit` | `{linked, status}` / délie : supprime les tunnels Foyer et oublie la clé |
 | POST / GET | `/api/playit/link` | lance la liaison, renvoie `{url}` à ouvrir / état : `waiting`, `done`, `rejected`, `expired`, `error` |
