@@ -12,7 +12,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::AsyncWriteExt;
 
 /// Sauvegardes automatiques gardées par serveur ; les manuelles ne sont jamais effacées seules.
-const KEEP_AUTO: usize = 5;
+pub const KEEP_AUTO: usize = 5;
+/// Raison des sauvegardes planifiées : leur rotation est à part, réglée par la tâche.
+pub const PLANNED: &str = "Planifiée";
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Backup {
@@ -56,7 +58,8 @@ pub(crate) async fn tar(args: &[&std::ffi::OsStr], tolerate_changes: bool) -> Re
 }
 
 /// Archive un serveur que personne d'autre ne modifie (arrêté, ou monde figé par `freeze`).
-pub async fn create(app: &App, id: &str, reason: &str, auto: bool, hot: bool) -> Result<Backup> {
+/// `keep` : sauvegardes de la même famille gardées (planifiées, ou autres automatiques).
+pub async fn create(app: &App, id: &str, reason: &str, auto: bool, hot: bool, keep: usize) -> Result<Backup> {
     let s = app.servers.lock().await.iter().find(|s| s.id == id).cloned().ok_or_else(|| anyhow!("serveur inconnu"))?;
     let from = app.data.join("servers").join(id);
     let dir = folder(&app.data, id);
@@ -82,13 +85,14 @@ pub async fn create(app: &App, id: &str, reason: &str, auto: bool, hot: bool) ->
     tokio::fs::rename(&part, dir.join(format!("{at}.tar.gz"))).await?;
     let b = Backup { id: at, auto, reason: reason.into(), version: s.version, java: s.java, size };
     tokio::fs::write(dir.join(format!("{at}.json")), serde_json::to_vec_pretty(&b)?).await?;
-    for old in all(&dir).await.iter().filter(|b| b.auto).skip(KEEP_AUTO) {
+    let planned = reason == PLANNED;
+    for old in all(&dir).await.iter().filter(|b| auto && b.auto && (b.reason == PLANNED) == planned).skip(keep) {
         erase(&dir, old.id).await.ok();
     }
     Ok(b)
 }
 
-async fn command(app: &App, id: &str, cmd: &str) -> Result<()> {
+pub(crate) async fn command(app: &App, id: &str, cmd: &str) -> Result<()> {
     let mut live = app.live.lock().await;
     let stdin = live.get_mut(id).and_then(|l| l.stdin.as_mut()).ok_or_else(|| anyhow!("serveur arrêté"))?;
     Ok(stdin.write_all(format!("{cmd}\n").as_bytes()).await?)
@@ -159,14 +163,21 @@ pub async fn list(State(app): S, UrlPath(id): UrlPath<String>) -> Result<Json<Va
 }
 
 pub async fn add(State(app): S, UrlPath(id): UrlPath<String>) -> Result<StatusCode, Err> {
-    let hot = claim(&app, &id, true).await?;
+    start(&app, &id, "Manuelle", 0).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Lance une sauvegarde en fond, à chaud si le serveur tourne. `keep` > 0 : automatique.
+pub async fn start(app: &Arc<App>, id: &str, reason: &str, keep: usize) -> Result<(), Err> {
+    let hot = claim(app, id, true).await?;
+    let (app, id, reason) = (app.clone(), id.to_string(), reason.to_string());
     tokio::spawn(async move {
         let mc = app.servers.lock().await.iter().any(|s| s.id == id && s.game == games::Game::Minecraft);
         let r = async {
             if hot && mc {
                 freeze(&app, &id).await?;
             }
-            create(&app, &id, "Manuelle", false, hot).await
+            create(&app, &id, &reason, keep > 0, hot, keep).await
         }
         .await;
         if hot && mc {
@@ -174,7 +185,7 @@ pub async fn add(State(app): S, UrlPath(id): UrlPath<String>) -> Result<StatusCo
         }
         release(&app, &id, r.map(|_| "Sauvegarde terminée.".into())).await;
     });
-    Ok(StatusCode::NO_CONTENT)
+    Ok(())
 }
 
 async fn find(app: &App, id: &str, b: u64) -> Result<Backup, Err> {
@@ -225,7 +236,7 @@ pub async fn put_back(app: &Arc<App>, id: &str, b: &Backup, keep: bool) -> Resul
         if live.exists() {
             if keep {
                 log("Sauvegarde de l'état actuel…".into());
-                create(app, id, "Avant restauration", true, false).await?;
+                create(app, id, "Avant restauration", true, false, KEEP_AUTO).await?;
             }
             move_dir(&live, &old).await.context("un fichier du serveur est ouvert ailleurs")?;
         }
@@ -280,6 +291,7 @@ pub async fn recover(data: &Path) {
 /// Serveur effacé définitivement.
 pub async fn forget(data: &Path, id: &str) {
     tokio::fs::remove_dir_all(folder(data, id)).await.ok();
+    crate::tasks::forget(data, id).await;
 }
 
 #[cfg(test)]
@@ -308,7 +320,7 @@ mod tests {
         app.live.lock().await.insert("abc".into(), Live::new(Status::Stopped));
         let bdir = folder(&data, "abc");
 
-        create(&app, "abc", "Manuelle", false, false).await.unwrap();
+        create(&app, "abc", "Manuelle", false, false, 0).await.unwrap();
         let b = all(&bdir).await.remove(0);
         std::fs::write(dir.join("world/niveau é"), "cassé").unwrap();
         {
@@ -343,10 +355,16 @@ mod tests {
 
         // automatiques limitées, manuelle gardée
         for _ in 0..KEEP_AUTO + 2 {
-            create(&app, "abc", "Auto", true, false).await.unwrap();
+            create(&app, "abc", "Auto", true, false, KEEP_AUTO).await.unwrap();
         }
         let l = all(&bdir).await;
         assert_eq!((l.iter().filter(|b| b.auto).count(), l.iter().filter(|b| !b.auto).count()), (KEEP_AUTO, 1));
+        // planifiées : leur propre limite, sans toucher aux autres
+        for _ in 0..4 {
+            create(&app, "abc", PLANNED, true, false, 2).await.unwrap();
+        }
+        let l = all(&bdir).await;
+        assert_eq!((l.iter().filter(|b| b.reason == PLANNED).count(), l.len()), (2, KEEP_AUTO + 3));
 
         // réservé : pas deux à la fois, pas de démarrage possible
         assert!(!claim(&app, "abc", true).await.unwrap());

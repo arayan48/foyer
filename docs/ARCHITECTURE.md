@@ -36,6 +36,7 @@ Deux installeurs construits à partir de la même appli :
 | `games.rs` | recettes de jeux : installation (téléchargements, extraction), commande de lancement, ports, commande d'arrêt, marqueur « prêt » |
 | `files.rs` | fichiers d'un serveur, chemins bloqués dans `servers/<id>` (liens symboliques compris) |
 | `backups.rs` | archives `backups/<id>/<date>.tar.gz`, restauration, reprise après coupure |
+| `tasks.rs` | tâches planifiées par serveur Minecraft (sauvegarde, redémarrage, commande, message) dans `tasks/<id>.json`, heure locale de la machine ; boucle chaque minute, sauvegardes « Planifiée » à rotation propre (`keep`) |
 | `orphans.rs` | au démarrage de l'agent, arrête les jeux laissés par un agent coupé net |
 | `software.rs` | logiciels Minecraft (Vanilla, Paper, Purpur, Fabric, Forge, NeoForge) : versions et installation |
 | `players.rs` | joueurs Minecraft : présents, listes, commandes |
@@ -58,6 +59,7 @@ playit.json           clé de l'agent playit.gg et tunnel de chaque serveur (abs
 servers.json          liste des serveurs (id, name, game, port, ram_mb, auto_start, auto_restart)
 runtime/java25/       Java Temurin 25 partagé (Minecraft)
 servers/<id>/         fichiers d'un serveur (server.jar, monde, artifacts FiveM…)
+tasks/<id>.json       tâches planifiées d'un serveur : kind, at (minute du jour), every (min, 0 = 1×/jour), days (bits, lundi = 1, 0 = tous), text, keep, on
 trash/<id>/           serveur supprimé : server.json + files/
 actions.log           journal des actions
 agent.log             journal technique de l'agent (heures UTC, 1 Mo puis agent.log.1)
@@ -76,6 +78,8 @@ Toutes les routes exigent `Authorization: Bearer <jeton>`, WebSocket compris (ja
 | GET | `/api/catalog/{logiciel}` | versions de Minecraft d'un logiciel, la plus récente d'abord |
 | GET / POST | `/api/servers/{id}/backups` | liste `{backups, running, error}` / lance une sauvegarde (à chaud pour Minecraft) |
 | POST / DELETE | `/api/servers/{id}/backups/{date}` | restaure (serveur arrêté, état actuel sauvegardé avant) / efface |
+| GET / POST | `/api/servers/{id}/tasks` | tâches planifiées (Minecraft) / ajoute |
+| PUT / DELETE | `/api/servers/{id}/tasks/{task}` | modifie / efface une tâche |
 | POST | `/api/servers/{id}/software` | Minecraft, serveur arrêté : installe `{software, version}`, garde mondes et réglages |
 | GET / PUT | `/api/servers/{id}/properties` | Minecraft : lit / écrit les clés de `server.properties` (`{clé: valeur}`) ; PUT ne touche qu'aux clés envoyées, refuse le port (passer par PATCH) |
 | DELETE | `/api/servers/{id}` | arrête, retire le pare-feu, met le dossier à la corbeille ; 409 pendant l'installation |
@@ -125,7 +129,7 @@ Extraction avec `tar` du système (bsdtar sous Windows lit zip, tar.gz, tar.xz).
 | `src/lib/ServerList.svelte` | liste des serveurs, état, CPU/RAM, actions |
 | `src/lib/NewServer.svelte` | création : choix du jeu, logiciel et version, monde, nom, RAM, EULA, port libre auto |
 | `src/lib/ServerView.svelte` | détail : infos, console WebSocket, commandes, suppression confirmée |
-| `src/lib/ServerView.svelte` → onglets | Console, Général, Réseau, Version, Propriétés (Minecraft) ou FiveM (txAdmin, clé Cfx.re, server.cfg), Joueurs, Fichiers, Sauvegardes. Ce qui n'a pas encore d'API est affiché désactivé avec « Bientôt » |
+| `src/lib/ServerView.svelte` → onglets | Console, Général, Réseau, Version, Propriétés (Minecraft) ou FiveM (txAdmin, clé Cfx.re, server.cfg), Joueurs, Fichiers, Sauvegardes, Planification (Minecraft : sauvegarde auto, tâches). Ce qui n'a pas encore d'API est affiché désactivé avec « Bientôt » |
 | `src/lib/ServerFiles.svelte` | fichiers : parcourir, éditer (texte, 1 Mo max), envoyer (500 Mo max), télécharger dans Téléchargements |
 | `src/lib/ServerPlayers.svelte` | joueurs Minecraft : connectés, opérateurs, liste blanche, bannis |
 | `src/lib/Trash.svelte`, `src/lib/Journal.svelte` | corbeille et journal des actions |

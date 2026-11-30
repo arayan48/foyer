@@ -6,6 +6,7 @@ license = "MIT"
 
 [dependencies]
 anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
 axum = { version = "0.8", features = ["ws"] }
 futures-util = "0.3"

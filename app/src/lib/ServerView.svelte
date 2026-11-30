@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeft, Play, Square, RotateCw, Terminal, SlidersHorizontal, Network, Package, KeyRound, FileCog, Users, FolderOpen, Archive, Puzzle } from 'lucide-svelte'
+  import { ArrowLeft, Play, Square, RotateCw, Terminal, SlidersHorizontal, Network, Package, KeyRound, FileCog, Users, FolderOpen, Archive, Puzzle, CalendarClock } from 'lucide-svelte'
   import GameMark from './GameMark.svelte'
   import ServerConsole from './ServerConsole.svelte'
   import ServerGeneral from './ServerGeneral.svelte'
@@ -10,6 +10,7 @@
   import ServerPlugins from './ServerPlugins.svelte'
   import ServerBackups from './ServerBackups.svelte'
   import ServerFiles from './ServerFiles.svelte'
+  import ServerTasks from './ServerTasks.svelte'
   import ServerPlayers from './ServerPlayers.svelte'
   import ServerSoon from './ServerSoon.svelte'
   import { GAMES, SOFTWARE, STATUS, software, type Conn, type Server } from './api'
@@ -35,6 +36,7 @@
     { id: 'players', label: 'Joueurs', icon: Users, soon: !mc },
     { id: 'files', label: 'Fichiers', icon: FolderOpen },
     { id: 'backups', label: 'Sauvegardes', icon: Archive },
+    ...(mc ? [{ id: 'tasks', label: 'Planification', icon: CalendarClock }] : []),
   ])
   let tab = $state('console')
 
@@ -98,6 +100,8 @@
         <ServerSoon icon={Users} title="Joueurs" text="Voir qui est connecté, expulser et bannir. En attendant, txAdmin le fait déjà." />
       {:else if tab === 'files'}
         <ServerFiles {conn} {server} />
+      {:else if tab === 'tasks'}
+        <ServerTasks {conn} {server} />
       {:else}
         <ServerBackups {conn} {server} />
       {/if}

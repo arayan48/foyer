@@ -23,6 +23,8 @@ const backups = [
   { id: 1795300000, auto: false, reason: 'Manuelle', version: 'Paper 1.10.2', size: 8.1e7 },
 ]
 
+const tasks = { a1: [{ id: 1, kind: 'backup', at: 240, every: 0, days: 0, text: '', keep: 7, on: true }, { id: 2, kind: 'message', at: 0, every: 60, days: 0, text: 'Pensez à voter !', keep: 7, on: true }] }
+
 let playitLinked = false
 const tunnels = new Map()
 http.createServer(async (q, r) => {
@@ -50,6 +52,17 @@ http.createServer(async (q, r) => {
     if (q.method === 'DELETE') { tunnels.delete(tu[1]); return r.writeHead(204).end() }
     const t = tunnels.get(tu[1])
     return json(t ? { address: Date.now() - t > 3000 ? 'chene-test.joinmc.link' : null, disabled: null } : null)
+  }
+  const tk = u.pathname.match(/^\/api\/servers\/(\w+)\/tasks(?:\/(\d+))?$/)
+  if (tk) {
+    const l = (tasks[tk[1]] ??= [])
+    const i = l.findIndex((t) => t.id == tk[2])
+    if (q.method === 'DELETE') return l.splice(i, 1), r.writeHead(204).end()
+    if (q.method === 'GET') return json(l)
+    const t = { keep: 7, every: 0, days: 0, text: '', on: true, ...JSON.parse(await body()) }
+    if (q.method === 'PUT') return json((l[i] = { ...t, id: l[i].id }))
+    t.id = Date.now()
+    return l.push(t), json(t)
   }
   const tr = u.pathname.match(/^\/api\/trash(?:\/(\w+))?$/)
   if (tr) {

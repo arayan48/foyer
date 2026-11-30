@@ -12,6 +12,7 @@ mod pack;
 mod remote;
 mod players;
 mod software;
+mod tasks;
 mod trash;
 mod tunnel;
 
@@ -198,6 +199,7 @@ async fn run() -> Result<()> {
     tokio::spawn(disk_loop(app.clone()));
     tokio::spawn(trash::purge_loop(app.clone()));
     tokio::spawn(tunnel::run_loop(app.clone()));
+    tokio::spawn(tasks::run_loop(app.clone()));
     let auto: Vec<String> = app.servers.lock().await.iter().filter(|s| s.auto_start).map(|s| s.id.clone()).collect();
     for id in auto {
         if let Err(e) = start(&app, &id).await {
@@ -226,6 +228,8 @@ async fn run() -> Result<()> {
         .route("/api/servers/{id}/files/extract", post(files::extract))
         .route("/api/servers/{id}/backups", get(backups::list).post(backups::add))
         .route("/api/servers/{id}/backups/{backup}", post(backups::restore).delete(backups::delete))
+        .route("/api/servers/{id}/tasks", get(tasks::list).post(tasks::add))
+        .route("/api/servers/{id}/tasks/{task}", axum::routing::put(tasks::update).delete(tasks::delete))
         .route("/api/servers/{id}/players", get(players::list))
         .route("/api/servers/{id}/players/{name}/{action}", post(players::act))
         .route("/api/servers/{id}/rules/{rule}/{on}", post(players::rule))
@@ -422,7 +426,7 @@ async fn software_set(State(app): S, UrlPath(id): UrlPath<String>, Json(b): Json
             let mut before = None;
             if dir.exists() {
                 log("Sauvegarde avant le changement…".into());
-                before = Some(backups::create(&app, &id, &format!("Avant {} {}", b.software.label(), b.version), true, false).await?);
+                before = Some(backups::create(&app, &id, &format!("Avant {} {}", b.software.label(), b.version), true, false, backups::KEEP_AUTO).await?);
             }
             let r = software::install(b.software, &app.data, &dir, Some(&b.version), Some(java), &log).await;
             let (Err(e), Some(before)) = (&r, before) else { return r };

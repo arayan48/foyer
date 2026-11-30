@@ -46,7 +46,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 ## 5. Fichiers et sauvegardes
 - [x] **P1** Gestionnaire de fichiers : parcourir, éditer, envoyer, télécharger, supprimer
 - [x] **P1** Sauvegardes : manuelle, restauration en un clic, rétention (5 automatiques)
-- [ ] **P1** Sauvegardes planifiées
+- [x] **P1** Sauvegardes planifiées (Minecraft)
 - [x] **P2** Sauvegarde avant chaque changement de version du jeu, retour automatique si l'installation échoue
 - [x] **P2** Corbeille : la suppression d'un serveur passe par une archive au lieu d'effacer direct (30 jours)
 - [ ] **P3** Envoi des sauvegardes sur le HDD 300 Go, un NAS ou le cloud
@@ -83,7 +83,7 @@ Cocher au fur et à mesure. Priorités : **P1** = prochaine version, **P2** = en
 
 ## 9. Planification et automatisation
 - [x] **P1** Redémarrage auto si crash (avec limite de tentatives)
-- [ ] **P2** Tâches planifiées : redémarrage quotidien, sauvegarde, commande, message aux joueurs
+- [x] **P2** Tâches planifiées (Minecraft) : redémarrage quotidien, sauvegarde, commande, message aux joueurs
 - [ ] **P2** Démarrage auto des serveurs choisis au boot de la machine
 - [ ] **P3** Webhooks Discord (serveur en ligne, crash, joueur connecté)
 
