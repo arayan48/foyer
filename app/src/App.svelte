@@ -192,7 +192,7 @@
       {:else if view.name === 'trash'}
         <Trash {conn} onrestored={(s) => { say(`« ${s.name} » restauré.`); refresh() }} />
       {:else if view.name === 'home'}
-        <Dashboard {servers} {sys} {loading} onnew={() => (view = { name: 'new' })} onopen={(s) => (view = { name: 'server', id: s.id })} onaction={act} />
+        <Dashboard {servers} {sys} {loading} onnew={() => (view = { name: 'new' })} onopen={(s) => (view = { name: 'server', id: s.id })} onaction={act} ondelete={remove} />
       {:else if view.name === 'soon' && soon}
         <header class="page-head"><h1>{soon.label}</h1></header>
         <ServerSoon icon={soon.icon} title={soon.title} text={soon.text} />
@@ -201,7 +201,7 @@
       {:else if view.name === 'server' && current}
         <ServerView conn={conn} server={current} {address} onback={() => (view = { name: 'list' })} onaction={act} ondelete={remove} />
       {:else}
-        <ServerList {servers} {address} {loading} onnew={() => (view = { name: 'new' })} onopen={(s) => (view = { name: 'server', id: s.id })} onaction={act} />
+        <ServerList {servers} {address} {loading} onnew={() => (view = { name: 'new' })} onopen={(s) => (view = { name: 'server', id: s.id })} onaction={act} ondelete={remove} />
       {/if}
       </div>
     </main>

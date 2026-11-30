@@ -1,16 +1,31 @@
 <script lang="ts">
-  import { Play, Square, RotateCw, Plus, TerminalSquare, Cpu, MemoryStick } from 'lucide-svelte'
+  import { Play, Square, RotateCw, Plus, TerminalSquare, Cpu, MemoryStick, Ellipsis, Trash2 } from 'lucide-svelte'
   import GameMark from './GameMark.svelte'
+  import Confirm from './Confirm.svelte'
   import { GAMES, STATUS, bytes, type Server } from './api'
 
-  let { servers, address, loading, onopen, onaction, onnew }: {
+  let { servers, address, loading, onopen, onaction, onnew, ondelete }: {
     servers: Server[]
     address: string
     loading: boolean
     onopen: (s: Server) => void
     onaction: (s: Server, a: 'start' | 'stop' | 'restart') => void
     onnew: () => void
+    ondelete: (s: Server) => void
   } = $props()
+
+  // menu « … » ouvert (id du serveur) ; clic droit sur la ligne ouvre le même
+  let menu = $state<string | null>(null)
+  let toDelete = $state<Server | null>(null)
+  let askDelete = $state(false)
+
+  function openMenu(s: Server, e?: Event) {
+    e?.preventDefault()
+    menu = s.id
+    // focus sur la première entrée pour le clavier
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-menu="${s.id}"] [role=menuitem]`)?.focus())
+  }
+  function askRemove(s: Server) { menu = null; toDelete = s; askDelete = true }
 
   const live = (s: Server) => s.status === 'running' || s.status === 'starting'
 </script>
@@ -36,7 +51,7 @@
 {:else}
   <ul class="list">
     {#each servers as s (s.id)}
-      <li class="row">
+      <li class="row" oncontextmenu={(e) => openMenu(s, e)}>
         <button class="main" onclick={() => onopen(s)} aria-label="Ouvrir {s.name}">
           <GameMark game={s.game} />
           <span class="name">
@@ -64,18 +79,30 @@
             <button class="btn act" disabled={s.status === 'installing' || s.status === 'busy' || s.status === 'stopping'} onclick={() => onaction(s, 'stop')}><Square size={14} /> Arrêter</button>
           {/if}
           <button class="btn icon" title="Console" aria-label="Console" onclick={() => onopen(s)}><TerminalSquare size={15} /></button>
+          <span class="more">
+            <button class="btn icon" title="Plus" aria-label="Plus d'actions pour {s.name}" aria-haspopup="menu" aria-expanded={menu === s.id} onclick={() => (menu === s.id ? (menu = null) : openMenu(s))}><Ellipsis size={15} /></button>
+            {#if menu === s.id}
+              <div class="menu" role="menu" tabindex="-1" data-menu={s.id} onkeydown={(e) => e.key === 'Escape' && (menu = null)}>
+                <button role="menuitem" class="danger" onclick={() => askRemove(s)}><Trash2 size={14} /> Supprimer…</button>
+              </div>
+            {/if}
+          </span>
         </span>
       </li>
     {/each}
   </ul>
 {/if}
 
+<svelte:window onclick={(e) => menu && !(e.target as Element).closest('.more') && (menu = null)} onkeydown={(e) => e.key === 'Escape' && (menu = null)} />
+
+<Confirm bind:open={askDelete} title="Supprimer « {toDelete?.name ?? ''} » ?" text="Il est arrêté et gardé 30 jours dans la corbeille, puis effacé." onconfirm={() => toDelete && ondelete(toDelete)} />
+
 <style>
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
   .sub { color: var(--muted); margin-top: 2px; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
   .row {
-    display: grid; grid-template-columns: minmax(200px, 1fr) 110px 130px 130px 190px; align-items: center; gap: 20px;
+    display: grid; grid-template-columns: minmax(200px, 1fr) 110px 130px 130px 228px; align-items: center; gap: 20px;
     padding: 14px 12px; border-radius: var(--r-sm);
     transition: background 150ms var(--ease);
   }
@@ -98,6 +125,17 @@
   .bar span { display: block; height: 100%; background: var(--primary); border-radius: 2px; transition: width 400ms var(--ease); }
   .val { color: var(--muted); font-variant-numeric: tabular-nums; }
   .actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .more { position: relative; }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 170px; padding: 4px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  }
+  .menu button {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px;
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .menu button.danger { color: var(--err); }
+  .menu button:hover, .menu button:focus-visible { background: var(--surface-2); outline: none; }
   .ph { width: 32px; flex: none; }
   .act { min-width: 104px; justify-content: center; }
   .empty { padding: 48px 32px; border: 1px dashed var(--line); border-radius: var(--r); display: grid; gap: 10px; justify-items: start; }
