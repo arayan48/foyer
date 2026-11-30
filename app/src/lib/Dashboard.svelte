@@ -35,7 +35,9 @@
   const off = (s: Server) => s.status === 'stopped' || s.status === 'error'
   const up = $derived(servers.filter((s) => !off(s)))
   const down = $derived(servers.filter(off))
-  const diskPct = $derived(sys ? (1 - sys.disk_free / sys.disk_total) * 100 : 0)
+  const diskPct = $derived(sys?.disk_total ? (1 - sys.disk_free / sys.disk_total) * 100 : 0)
+  // moins de 10 % ou de 5 Go libres
+  const diskLow = $derived(!!sys?.disk_total && (diskPct > 90 || sys.disk_free < 5 * 1024 ** 3))
   const memPct = $derived(sys ? (sys.mem_used / sys.mem_total) * 100 : 0)
 
   // répartition de la RAM : chaque serveur en marche, le reste de la machine, le libre
@@ -56,7 +58,7 @@
     if (sys) {
       const promised = up.reduce((n, s) => n + s.ram_mb * MB, 0)
       if (promised > sys.mem_total) a.push({ lvl: 'warn', text: `Les serveurs en marche peuvent demander ${bytes(promised)}, la machine n'en a que ${bytes(sys.mem_total)}` })
-      if (diskPct > 85) a.push({ lvl: diskPct > 95 ? 'err' : 'warn', text: `Disque presque plein : ${bytes(sys.disk_free)} libres` })
+      if (diskLow) a.push({ lvl: diskPct > 95 || sys.disk_free < 1024 ** 3 ? 'err' : 'warn', text: `Disque des données presque plein : ${bytes(sys.disk_free)} libres sur ${bytes(sys.disk_total)}` })
       if (sys.cpu > 90) a.push({ lvl: 'warn', text: `Processeur saturé (${Math.round(sys.cpu)} %)` })
     }
     return a
@@ -144,7 +146,7 @@
         {/each}
         <li><i class="free"></i>Libre<span>{bytes(sys.mem_total - sys.mem_used)}</span></li>
       </ul>
-      <div class="disk" class:warn={diskPct > 85}>
+      <div class="disk" class:warn={diskLow}>
         <span class="lbl"><HardDrive size={14} /> Disque</span>
         <span class="bar"><span style:width="{diskPct}%"></span></span>
         <span class="num">{bytes(sys.disk_free)} libres</span>
