@@ -26,6 +26,19 @@ fn set_close_to_tray(on: bool) {
   CLOSE_TO_TRAY.store(on, Ordering::Relaxed);
 }
 
+/// Mise à jour installée pendant que Foyer était caché : au prochain lancement, rester caché.
+fn hidden_flag(app: &AppHandle) -> Option<std::path::PathBuf> {
+  app.path().app_data_dir().ok().map(|d| d.join("relance-cachee"))
+}
+
+#[tauri::command]
+fn restart_hidden(app: AppHandle) {
+  if let Some(f) = hidden_flag(&app) {
+    let _ = std::fs::create_dir_all(f.parent().unwrap());
+    let _ = std::fs::write(f, "");
+  }
+}
+
 fn show(app: &AppHandle) {
   if let Some(w) = app.get_webview_window("main") {
     let _ = w.show();
@@ -49,6 +62,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       local_agent,
       set_close_to_tray,
+      restart_hidden,
       agent::agent_probe,
       agent::agent_call,
       agent::file_upload,
@@ -90,7 +104,8 @@ pub fn run() {
         })
         .build(app)?;
       // lancé au démarrage de l'ordinateur : rester discret dans la barre
-      if std::env::args().any(|a| a == "--minimized") {
+      let after_update = hidden_flag(app.handle()).is_some_and(|f| std::fs::remove_file(f).is_ok());
+      if after_update || std::env::args().any(|a| a == "--minimized") {
         if let Some(w) = app.get_webview_window("main") {
           let _ = w.hide();
         }
