@@ -22,7 +22,7 @@
   let askExtract = $state(false)
   let pending = $state<File[]>([])
   let askReplace = $state(false)
-  let editor = $state<{ path: string; name: string; crlf: boolean; saved: string; text: string } | null>(null)
+  let editor = $state<{ path: string; name: string; crlf: boolean; saved: string; text: string; edit: boolean } | null>(null)
   let askLeave = $state(false)
   let picker = $state<HTMLInputElement>()!
 
@@ -74,7 +74,7 @@
       // octets illisibles : enregistrer abîmerait le fichier
       if (/[\u0000�]/.test(raw)) throw new Error(`« ${e.name} » n'est pas un fichier texte. Télécharge-le.`)
       const text = raw.replace(/\r\n/g, '\n')
-      editor = { path, name: e.name, crlf: raw.includes('\r\n'), saved: text, text }
+      editor = { path, name: e.name, crlf: raw.includes('\r\n'), saved: text, text, edit: false }
     } catch (x) {
       error = (x as Error).message
     } finally {
@@ -149,9 +149,10 @@
   <div class="bar">
     <button class="btn icon" onclick={back} aria-label="Retour aux fichiers"><ArrowLeft size={16} /></button>
     <h2 class="path">{editor.path}</h2>
+    {#if !editor.edit}<button class="btn primary" onclick={() => editor && (editor.edit = true)}><Pencil size={15} /> Modifier</button>{/if}
   </div>
-  <textarea class="input code" bind:value={editor.text} spellcheck="false" aria-label="Contenu de {editor.name}" onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (!busy) save() } }}></textarea>
-  <SaveBar dirty={editor.text !== editor.saved} busy={!!busy} {error} onsave={save} onreset={() => { if (editor) editor.text = editor.saved; error = '' }} />
+  <textarea class="input code" class:ro={!editor.edit} readonly={!editor.edit} bind:value={editor.text} spellcheck="false" aria-label="Contenu de {editor.name}" onkeydown={(e) => { if (editor?.edit && (e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (!busy) save() } }}></textarea>
+  {#if editor.edit}<SaveBar dirty={editor.text !== editor.saved} busy={!!busy} {error} onsave={save} onreset={() => { if (editor) editor.text = editor.saved; error = '' }} />{/if}
 {:else}
   <div class="bar">
     <nav class="crumbs" aria-label="Dossier">
@@ -231,5 +232,6 @@
   .meta { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .acts { display: flex; justify-content: flex-end; }
   .code { width: 100%; height: calc(100vh - 330px); min-height: 260px; padding: 14px; resize: vertical; color: var(--ink); font: 0.87rem/1.55 ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; tab-size: 2; white-space: pre; overflow: auto; }
+  .code.ro { background: transparent; }
   @media (max-width: 820px) { li { grid-template-columns: minmax(0, 1fr) auto auto; } .dt { display: none; } }
 </style>
