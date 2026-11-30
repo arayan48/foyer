@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ShieldCheck } from 'lucide-svelte'
   import Logo from './Logo.svelte'
-  import { call, probe, inTauri, normalizeUrl, AuthError, type Conn } from './api'
+  import { call, probe, parseCode, inTauri, normalizeUrl, AuthError, type Conn } from './api'
 
   let { onconnect }: { onconnect: (c: Conn) => void } = $props()
   let url = $state('')
@@ -10,6 +10,8 @@
   let error = $state('')
   /** empreinte lue, en attente de confirmation par l'utilisateur */
   let pending = $state<Conn | null>(null)
+  // code copié depuis le serveur : tout est dedans, empreinte comprise
+  const code = $derived(parseCode(url))
 
   // Agent installé sur ce même PC : connexion directe, l'empreinte est lue dans son dossier
   $effect(() => {
@@ -41,6 +43,11 @@
     e.preventDefault()
     busy = true
     error = ''
+    if (code) {
+      await tryConn(code)
+      busy = false
+      return
+    }
     const c: Conn = { url: normalizeUrl(url), token: token.trim() }
     try {
       if (!inTauri) return await tryConn(c)
@@ -76,15 +83,17 @@
   <form class="form" onsubmit={submit}>
     <div class="mark"><Logo size={44} /></div>
     <h1>Connexion à un serveur</h1>
-    <p class="lead">Entre l'adresse de la machine où tourne l'agent Foyer, ou son identifiant pour s'y connecter depuis un autre réseau, et son jeton.</p>
+    <p class="lead">Entre l'adresse de la machine où tourne l'agent Foyer, et son jeton. Depuis un autre réseau : colle le code de connexion (Paramètres › Système sur le serveur).</p>
     <label class="field">
-      <span>Adresse ou identifiant</span>
+      <span>Adresse ou code de connexion</span>
       <input class="input" bind:value={url} placeholder="192.168.1.10" required autocomplete="off" spellcheck="false" />
     </label>
+    {#if !code}
     <label class="field">
       <span>Jeton</span>
       <input class="input mono" type="password" bind:value={token} placeholder="Fichier C:\Foyer\token sur le serveur" required />
     </label>
+    {/if}
     {#if error}<p class="err-text" role="alert">{error}</p>{/if}
     <button class="btn primary big" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
   </form>

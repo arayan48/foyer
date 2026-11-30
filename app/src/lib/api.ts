@@ -59,6 +59,17 @@ export interface Conn {
   fp?: string
 }
 
+/** Code de connexion : identifiant, jeton et empreinte en une seule chaîne à copier-coller. */
+export function makeCode(id: string, c: Conn) {
+  return `foyer1:${id}:${c.token}:${(c.fp ?? '').replaceAll(':', '')}`
+}
+
+export function parseCode(s: string): Conn | null {
+  const m = s.trim().match(/^foyer1:([0-9a-f]{64}):([0-9a-f]+):([0-9A-F]{64})$/i)
+  if (!m) return null
+  return { url: `foyer://${m[1].toLowerCase()}`, token: m[2], fp: m[3].toUpperCase().match(/../g)!.join(':') }
+}
+
 /** Dans l'appli : passage par Rust (certificat épinglé). Dans un navigateur : fetch direct (faux agent de test). */
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 const tauri = () => import('@tauri-apps/api/core')

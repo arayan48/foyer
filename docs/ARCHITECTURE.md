@@ -117,7 +117,7 @@ Extraction avec `tar` du système (bsdtar sous Windows lit zip, tar.gz, tar.xz).
 |---|---|
 | `src/App.svelte` | coquille : barre latérale (machine), navigation liste / création / détail, rafraîchissement 2 s, toasts |
 | `src/lib/api.ts` | types, appels à l'agent (via Rust dans l'appli, `fetch` dans un navigateur), console, textes des jeux et statuts, formatage |
-| `src/lib/Connect.svelte` | connexion (adresse + jeton) ; vérification de l'empreinte ; auto-connexion à l'agent local via la commande Tauri `local_agent` |
+| `src/lib/Connect.svelte` | connexion (adresse + jeton, ou code `foyer1:<identifiant>:<jeton>:<empreinte>` copié dans Paramètres › Système du serveur : aucune question, l'empreinte vient du code) ; vérification de l'empreinte ; auto-connexion à l'agent local via la commande Tauri `local_agent` |
 | `src/lib/ServerList.svelte` | liste des serveurs, état, CPU/RAM, actions |
 | `src/lib/NewServer.svelte` | création : choix du jeu, logiciel et version, monde, nom, RAM, EULA, port libre auto |
 | `src/lib/ServerView.svelte` | détail : infos, console WebSocket, commandes, suppression confirmée |

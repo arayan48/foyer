@@ -3,7 +3,7 @@
   import GithubMark from './GithubMark.svelte'
   import SubPages from './SubPages.svelte'
   import { applySettings, loadSettings } from './settings'
-  import { bytes, call, type Conn, type Host } from './api'
+  import { bytes, call, makeCode, type Conn, type Host } from './api'
 
   let { conn, sys, onlogout }: { conn: Conn; sys: Host | null; onlogout: () => void } = $props()
 
@@ -31,7 +31,7 @@
     call<{ id: string | null }>(conn, '/api/remote').then((r) => (remoteId = r.id)).catch(() => {})
   })
   async function copyId() {
-    await navigator.clipboard.writeText(remoteId!)
+    await navigator.clipboard.writeText(makeCode(remoteId!, conn))
     idCopied = true
     setTimeout(() => (idCopied = false), 1500)
   }
@@ -109,7 +109,7 @@
         {#if sys.arch}<div class="row"><div><strong>Architecture</strong></div><div class="val">{sys.arch}</div></div>{/if}
         {#if sys.uptime != null}<div class="row"><div><strong>Allumée depuis</strong></div><div class="val num">{since(sys.uptime)}</div></div>{/if}
         <div class="row"><div><strong>Adresse de l'agent</strong></div><div class="val num">{conn.url}</div></div>
-        {#if remoteId}<div class="row"><div><strong>Identifiant de connexion</strong><small>À entrer dans Foyer pour se connecter depuis un autre réseau</small></div><div class="val"><span class="num id">{remoteId}</span><button class="btn icon" onclick={copyId} aria-label="Copier l'identifiant">{#if idCopied}<Check size={14} />{:else}<Copy size={14} />{/if}</button></div></div>{/if}
+        {#if remoteId && conn.fp}<div class="row"><div><strong>Code de connexion</strong><small>À coller dans Foyer sur un autre PC, même sur un autre réseau. Il contient le jeton : ne le donne qu'à des personnes de confiance.</small></div><div class="val"><button class="btn" onclick={copyId}>{#if idCopied}<Check size={14} /> Copié{:else}<Copy size={14} /> Copier le code{/if}</button></div></div>{/if}
         {#if sys.agent}<div class="row"><div><strong>Version de l'agent</strong></div><div class="val num">{sys.agent}</div></div>{/if}
       </div>
       <h3>Matériel</h3>
@@ -234,5 +234,4 @@
   .hint { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
   kbd { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--surface-2); font: inherit; font-size: 0.8rem; color: var(--ink); }
   a.btn { text-decoration: none; }
-  .id { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 0.8rem; word-break: break-all; }
 </style>
